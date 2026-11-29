@@ -2,11 +2,13 @@ package org.example.walletservice.controller;
 
 import jakarta.validation.Valid;
 import org.example.walletservice.dto.CreateWalletRequest;
+import org.example.walletservice.dto.DeleteWalletRequest;
 import org.example.walletservice.dto.UpdateWalletRequest;
 import org.example.walletservice.dto.WalletResponse;
 import org.example.walletservice.service.WalletService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -53,5 +55,11 @@ public class WalletController {
     public WalletResponse updateWallet(@PathVariable UUID id,
                                        @Valid @RequestBody UpdateWalletRequest request) {
         return walletService.updateWallet(id, request);
+    }
+
+    @DeleteMapping
+    public ResponseEntity<Void> deleteWallet(@Valid @RequestBody DeleteWalletRequest request) {
+        walletService.deleteWallet(request);
+        return ResponseEntity.noContent().build();
     }
 }

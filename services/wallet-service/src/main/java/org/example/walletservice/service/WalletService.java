@@ -1,6 +1,7 @@
 package org.example.walletservice.service;
 
 import org.example.walletservice.dto.CreateWalletRequest;
+import org.example.walletservice.dto.DeleteWalletRequest;
 import org.example.walletservice.dto.UpdateWalletRequest;
 import org.example.walletservice.dto.WalletResponse;
 import org.example.walletservice.entity.Wallet;
@@ -39,6 +40,10 @@ public class WalletService {
         } catch (DataIntegrityViolationException exception) {
             throw new WalletNumberAlreadyExistsException(walletNumber);
         }
+    }
+
+    public void deleteWallet(DeleteWalletRequest request) {
+        walletRepository.delete(findWallet(request.id()));
     }
 
     @Transactional(readOnly = true)

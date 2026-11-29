@@ -49,6 +49,18 @@ public class TransactionExceptionHandler {
                 "Transaction request conflicts with an existing record", LocalDateTime.now());
     }
 
+    @ExceptionHandler(WalletNotFoundException.class)
+    @ResponseStatus(HttpStatus.NOT_FOUND)
+    public ErrorResponse handleWalletNotFound(WalletNotFoundException exception) {
+        return new ErrorResponse("WALLET_NOT_FOUND", exception.getMessage(), LocalDateTime.now());
+    }
+
+    @ExceptionHandler(WalletServiceException.class)
+    @ResponseStatus(HttpStatus.BAD_GATEWAY)
+    public ErrorResponse handleWalletService(WalletServiceException exception) {
+        return new ErrorResponse("WALLET_SERVICE_ERROR", exception.getMessage(), LocalDateTime.now());
+    }
+
     @ExceptionHandler(Exception.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ErrorResponse handleUnexpected(Exception exception) {

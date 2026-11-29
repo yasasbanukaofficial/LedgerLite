@@ -4,3 +4,7 @@ spring:
   # Config server is part of the deployment topology but is not required for local startup.
   config:
     import: optional:configserver:http://config-server:8081
+
+wallet:
+  service:
+    base-url: ${WALLET_SERVICE_BASE_URL:http://wallet-service:8080}

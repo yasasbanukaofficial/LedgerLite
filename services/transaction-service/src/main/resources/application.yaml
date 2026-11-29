@@ -1,3 +1,6 @@
 spring:
   application:
     name: transaction-service
+  # Config server is part of the deployment topology but is not required for local startup.
+  config:
+    import: optional:configserver:http://config-server:8081

@@ -3,3 +3,11 @@ spring:
     name: wallet-service
   config:
     import: optional:configserver:http://config-server:8081
+  datasource:
+    url: jdbc:postgresql://localhost:5432/wallet_db?createDatabaseIfNotExist=true
+    username: ${WALLET_DB_USERNAME:postgres}
+    password: ${WALLET_DB_PASSWORD:postgres}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: update

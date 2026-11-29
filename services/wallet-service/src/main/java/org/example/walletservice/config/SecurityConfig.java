@@ -8,7 +8,7 @@ import org.springframework.security.web.SecurityFilterChain;
 @Configuration
 public class SecurityConfig {
 
-    // Authentication is enforced at the API gateway; this service is reached only through it.
+    // JWT verification is handled at the API gateway; CSRF is unnecessary for these stateless API calls.
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http.csrf(csrf -> csrf.disable())

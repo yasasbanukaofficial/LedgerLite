@@ -6,11 +6,13 @@ import java.util.Objects;
 import java.util.UUID;
 import org.example.transactionservice.dto.CreateTransactionRequest;
 import org.example.transactionservice.dto.UpdateTransactionRequest;
+import org.example.transactionservice.dto.WalletDetailsResponse;
 import org.example.transactionservice.entity.Transaction;
 import org.example.transactionservice.entity.TransactionStatus;
 import org.example.transactionservice.exception.IdempotencyKeyConflictException;
 import org.example.transactionservice.exception.InvalidTransactionException;
 import org.example.transactionservice.exception.TransactionNotFoundException;
+import org.example.transactionservice.exception.WalletServiceException;
 import org.example.transactionservice.repository.TransactionRepository;
 import org.example.transactionservice.util.ReferenceNumberGenerator;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -22,9 +24,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class TransactionService {
 
     private final TransactionRepository repository;
+    private final WalletServiceClient walletClient;
 
-    public TransactionService(TransactionRepository repository) {
+    public TransactionService(TransactionRepository repository, WalletServiceClient walletClient) {
         this.repository = repository;
+        this.walletClient = walletClient;
     }
 
     public Transaction create(CreateTransactionRequest request) {
@@ -68,6 +72,9 @@ public class TransactionService {
         Transaction transaction = repository.findById(id)
                 .orElseThrow(() -> new TransactionNotFoundException(id));
 
+        if (transaction.getStatus() == request.status()) {
+            return transaction;
+        }
         if (transaction.getStatus() != TransactionStatus.PENDING) {
             throw new InvalidTransactionException("Only pending transactions can be updated");
         }
@@ -78,6 +85,9 @@ public class TransactionService {
                 && (request.failureReason() == null || request.failureReason().isBlank())) {
             throw new InvalidTransactionException("failureReason is required when a transaction fails");
         }
+        if (request.status() == TransactionStatus.COMPLETED) {
+            completeWalletTransfer(transaction);
+        }
 
         transaction.setStatus(request.status());
         transaction.setFailureReason(
@@ -86,6 +96,44 @@ public class TransactionService {
             transaction.setCompletedAt(LocalDateTime.now());
         }
         return transaction;
+    }
+
+    private void completeWalletTransfer(Transaction transaction) {
+        boolean debited = false;
+        try {
+            walletClient.debit(transaction.getSenderWalletId(), transaction.getAmount());
+            debited = true;
+            walletClient.credit(transaction.getReceiverWalletId(), transaction.getAmount());
+        } catch (RuntimeException exception) {
+            if (debited) {
+                try {
+                    walletClient.credit(transaction.getSenderWalletId(), transaction.getAmount());
+                } catch (RuntimeException compensationFailure) {
+                    exception.addSuppressed(compensationFailure);
+                }
+            }
+            throw new WalletServiceException("Failed to complete transaction " + transaction.getId(), exception);
+        }
+    }
+
+    private void validateWallets(CreateTransactionRequest request) {
+        WalletDetailsResponse sender = walletClient.getWallet(request.senderWalletId());
+        WalletDetailsResponse receiver = walletClient.getWallet(request.receiverWalletId());
+
+        if (!request.userId().equals(sender.userId())) {
+            throw new InvalidTransactionException("Sender wallet does not belong to the requesting user");
+        }
+        if (!"ACTIVE".equalsIgnoreCase(sender.status())
+                || !"ACTIVE".equalsIgnoreCase(receiver.status())) {
+            throw new InvalidTransactionException("Both wallets must be active");
+        }
+        if (!request.currency().equals(sender.currency())
+                || !request.currency().equals(receiver.currency())) {
+            throw new InvalidTransactionException("Wallet currencies must match the transaction currency");
+        }
+        if (sender.balance().compareTo(request.amount()) < 0) {
+            throw new InvalidTransactionException("Sender wallet has insufficient balance");
+        }
     }
 
     private Transaction replayOrReject(Transaction existing, CreateTransactionRequest request) {
@@ -105,6 +153,7 @@ public class TransactionService {
     }
 
     private Transaction insert(CreateTransactionRequest request) {
+        validateWallets(request);
         Transaction transaction = Transaction.builder()
                 .referenceNumber(ReferenceNumberGenerator.generate())
                 .senderWalletId(request.senderWalletId())

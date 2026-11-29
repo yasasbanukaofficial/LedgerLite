@@ -11,6 +11,7 @@ import java.util.UUID;
 import org.example.transactionservice.entity.TransactionType;
 
 public record CreateTransactionRequest(
+        @NotNull UUID userId,
         @NotNull UUID senderWalletId,
         @NotNull UUID receiverWalletId,
         @NotNull @DecimalMin("0.01") @Digits(integer = 17, fraction = 2) BigDecimal amount,
